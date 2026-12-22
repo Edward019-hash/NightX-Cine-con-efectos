@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NightX Cine — Demo</title>
+<meta name="description" content="Demo de página tipo cine: pega un link, reprodúcelo y arma tu cola.">
+<meta name="theme-color" content="#07120e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#07120e;color:#ecfdf5}
+header{padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(90deg,#0e241b,#07120e)}
+h1{margin:0;font-size:26px}h1 span{color:#34d399}.badge{background:#34d399;color:#04120c;font-weight:800;border-radius:999px;padding:4px 12px;font-size:12px}
+main{display:grid;grid-template-columns:2fr 1fr;gap:18px;padding:18px;max-width:1280px;margin:auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:#0b1914;border:1px solid #1d3a2e;border-radius:16px;padding:16px}
+.player{aspect-ratio:16/9;background:linear-gradient(145deg,#0b1914,#07120e);box-shadow:inset 0 2px 14px rgba(0,0,0,.65),0 0 0 1px rgba(16,185,129,.25);border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.player iframe,.player video{width:100%;height:100%;border:0}
+.empty{color:#8fd8b8;text-align:center;padding:24px}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #256b4d;background:#04120c;color:#fff;margin:6px 0}
+button{padding:11px 16px;border:0;border-radius:10px;font-weight:800;cursor:pointer;background:#10b981;color:#fff}
+button.gold{background:#34d399;color:#04120c}button.ghost{background:#123527;color:#d1fae5}button.danger{background:#3a1220;color:#fda4af}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid #1d3a2e;border-radius:12px;margin-bottom:8px;background:#081a13}
+li .t{flex:1;min-width:0}li .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li .t small{color:#8fd8b8;word-break:break-all}li button{padding:7px 10px}li[draggable=true]{cursor:grab}li.dragging{opacity:.45}li.over{outline:2px dashed #34d399}.thumb{width:72px;height:42px;object-fit:cover;border-radius:8px;background:#123527}
+.now{font-family:'JetBrains Mono',ui-monospace,monospace;color:#6ee7b7;font-size:20px;font-weight:800;margin:12px 0 4px}.muted{color:#8fd8b8;font-size:14px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#34d399;color:#04120c;font-weight:800;padding:11px 18px;border-radius:999px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header><h1>🎬 NightX <span>Cine</span></h1><span class="badge">DEMO</span></header>
+<main>
+<section class="card">
+<div class="player" id="player"><div class="empty">Pega un link y toca <b>Reproducir</b><br><small>YouTube, Vimeo, .mp4 / .webm o transmisión .m3u8 pública</small></div></div>
+<div id="watermark" style="display:none;position:relative;text-align:right;margin-top:-34px;padding-right:12px;font-weight:800;color:rgba(255,255,255,.55);text-shadow:0 1px 6px #000;pointer-events:none">NightX Cine</div>
+<div class="now" id="nowTitle">Nada reproduciéndose</div>
+<div class="muted" id="nowUrl"></div>
+<div class="row" style="margin-top:12px">
+<button class="gold" id="btnNext">⏭ Siguiente en cola</button>
+<button class="ghost" id="btnFull">⛶ Pantalla completa</button>
+<button class="ghost" id="btnInstall" style="display:none">⬇ Instalar app</button>
+<button class="ghost" id="btnMirror">🪞 Efecto espejo</button>
+<button class="ghost" id="btnChipmunk">🐿 Voz de ardilla</button>
+<button class="ghost" id="btnWatermark">💧 Marca de agua</button>
+<button class="ghost" id="btnClearPlayer">Detener</button>
+</div>
+<hr style="border-color:#1d3a2e;margin:18px 0">
+<label><b>Título</b><input id="inTitle" placeholder="Ej. Trailer de mi película favorita"></label>
+<label><b>Link del video</b><input id="inUrl" placeholder="https://www.youtube.com/watch?v=..."></label>
+<div class="row">
+<button id="btnPlay">▶ Reproducir ahora</button>
+<button class="ghost" id="btnQueue">＋ Agregar a la cola</button>
+</div>
+<label style="display:block;margin-top:12px"><b>O sube un video de tu dispositivo</b>
+<input type="file" id="inFile" accept="video/*"></label>
+<p class="muted">Demo: usa videos tuyos, de YouTube/Vimeo o de dominio público. Los archivos subidos solo se reproducen en este dispositivo y no se suben a ningún servidor.</p>
+</section>
+<aside class="card">
+<h2 style="margin-top:0">🍿 Cola de reproducción</h2>
+<ul id="queueList"></ul>
+<p class="muted" id="queueEmpty">La cola está vacía. Agrega el siguiente video.</p>
+<div class="row"><button class="ghost" id="btnSample">Agregar ejemplo</button>
+<button class="danger" id="btnClearQueue">Vaciar cola</button></div>
+<hr style="border-color:#1d3a2e;margin:18px 0">
+<h2>🙋 Peticiones</h2>
+<input id="inRequest" placeholder="¿Qué quieres ver después?">
+<button class="gold" id="btnRequest" style="width:100%">Enviar petición</button>
+<ul id="requestList" style="margin-top:12px"></ul>
+</aside>
+</main>
+<div class="toast" id="toast"></div>
+<div id="countdown" style="display:none;position:fixed;inset:auto 16px 76px auto;z-index:10;background:#0b1914;border:1px solid #34d399;border-radius:14px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.5)">
+<b id="countdownText">Siguiente en 5…</b>
+<div class="row" style="margin-top:10px"><button class="gold" id="btnNow">Reproducir ya</button>
+<button class="ghost" id="btnCancelNext">Cancelar</button></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let queue=JSON.parse(localStorage.getItem('nightx-cine-cola')||'[]');
+let requests=JSON.parse(localStorage.getItem('nightx-cine-peticiones')||'[]');
+function save(){localStorage.setItem('nightx-cine-cola',JSON.stringify(queue));localStorage.setItem('nightx-cine-peticiones',JSON.stringify(requests));}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200);}
+function embed(url){
+  try{
+    const u=new URL(url);
+    if(/youtube\.com$/.test(u.hostname)||u.hostname==='youtu.be'){
+      const id=u.hostname==='youtu.be'?u.pathname.slice(1):(u.searchParams.get('v')||u.pathname.split('/').pop());
+      if(id) return {type:'iframe',src:'https://www.youtube.com/embed/'+id+'?autoplay=1&rel=0'};
+    }
+    if(/vimeo\.com$/.test(u.hostname)){
+      const id=u.pathname.split('/').filter(Boolean).pop();
+      if(id) return {type:'iframe',src:'https://player.vimeo.com/video/'+id+'?autoplay=1'};
+    }
+    if(/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname)) return {type:'video',src:url};
+    if(/\.m3u8(\?|$)/i.test(u.pathname)) return {type:'hls',src:url};
+  }catch(e){}
+  return null;
+}
+function play(item){
+  const e=embed(item.url);
+  if(!e){toast('Ese link no se reconoce. Usa YouTube, Vimeo, .mp4 o .m3u8 público');return false;}
+  if(e.type==='hls'){
+    $('player').innerHTML='<video id="hlsVideo" controls autoplay playsinline></video>';
+    const hv=$('hlsVideo');
+    if(hv.canPlayType('application/vnd.apple.mpegurl')){hv.src=e.src;}
+    else{
+      const sc=document.createElement('script');
+      sc.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+      sc.onload=()=>{if(window.Hls&&Hls.isSupported()){const hls=new Hls();hls.loadSource(e.src);hls.attachMedia(hv);}else toast('Tu navegador no soporta esta transmisión');};
+      sc.onerror=()=>toast('No se pudo cargar el reproductor de transmisión');
+      document.head.appendChild(sc);
+    }
+  }else{
+    $('player').innerHTML=e.type==='iframe'
+      ?'<iframe src="'+e.src+'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'
+      :'<video src="'+e.src+'" controls autoplay></video>';
+  }
+  const v=$('player').querySelector('video');
+  if(v) v.addEventListener('ended',startCountdown);
+  $('nowTitle').textContent='▶ '+item.title;
+  $('nowUrl').textContent=item.url;
+  return true;
+}
+function next(){
+  if(!queue.length){toast('La cola está vacía');return;}
+  const item=queue.shift();save();renderQueue();play(item);
+}
+function renderQueue(){
+  $('queueEmpty').style.display=queue.length?'none':'block';
+  $('queueList').innerHTML=queue.map((q,i)=>
+   '<li draggable="true" data-i="'+i+'">'+thumb(q)+'<div class="t"><b>'+(i+1)+'. '+escapeHtml(q.title)+'</b><small>'+escapeHtml(q.url)+'</small></div>'
+   +'<button class="ghost" data-a="up" data-i="'+i+'">↑</button>'
+   +'<button class="ghost" data-a="down" data-i="'+i+'">↓</button>'
+   +'<button class="gold" data-a="play" data-i="'+i+'">▶</button>'
+   +'<button class="danger" data-a="del" data-i="'+i+'">✕</button></li>').join('');
+}
+function renderRequests(){
+  $('requestList').innerHTML=requests.map((r,i)=>
+   '<li><div class="t"><b>'+escapeHtml(r)+'</b></div><button class="danger" data-r="'+i+'">✕</button></li>').join('');
+}
+function thumb(q){
+  const m=q.url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
+  return m?'<img class="thumb" alt="" src="https://i.ytimg.com/vi/'+m[1]+'/mqdefault.jpg">':'<div class="thumb"></div>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function readForm(){
+  const url=$('inUrl').value.trim();
+  const title=$('inTitle').value.trim()||'Video sin título';
+  if(!url){toast('Pega primero el link');return null;}
+  if(!embed(url)){toast('Link no reconocido: usa YouTube, Vimeo, .mp4 o .m3u8 público');return null;}
+  return {title,url};
+}
+$('btnPlay').onclick=()=>{const i=readForm();if(i&&play(i)){$('inUrl').value='';$('inTitle').value='';}};
+$('btnQueue').onclick=()=>{const i=readForm();if(i){queue.push(i);save();renderQueue();$('inUrl').value='';$('inTitle').value='';toast('Agregado a la cola 🍿');}};
+$('btnNext').onclick=next;
+$('btnClearPlayer').onclick=()=>{$('player').innerHTML='<div class="empty">Reproductor detenido</div>';$('nowTitle').textContent='Nada reproduciéndose';$('nowUrl').textContent='';};
+$('btnClearQueue').onclick=()=>{queue=[];save();renderQueue();};
+$('btnSample').onclick=()=>{queue.push({title:'Ejemplo (video libre)',url:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'});save();renderQueue();toast('Ejemplo agregado');};
+$('queueList').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+b.dataset.i,a=b.dataset.a;
+  if(a==='del')queue.splice(i,1);
+  if(a==='up'&&i>0)[queue[i-1],queue[i]]=[queue[i],queue[i-1]];
+  if(a==='down'&&i<queue.length-1)[queue[i+1],queue[i]]=[queue[i],queue[i+1]];
+  if(a==='play'){const item=queue.splice(i,1)[0];save();renderQueue();play(item);return;}
+  save();renderQueue();
+};
+$('btnRequest').onclick=()=>{
+  const v=$('inRequest').value.trim();if(!v)return;
+  requests.push(v);save();renderRequests();$('inRequest').value='';toast('Petición enviada 🙋');
+};
+$('requestList').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  requests.splice(+b.dataset.r,1);save();renderRequests();
+};
+$('inFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f);
+  $('player').innerHTML='<video src="'+url+'" controls autoplay></video>';
+  $('nowTitle').textContent='▶ '+f.name;$('nowUrl').textContent='Archivo de este dispositivo';
+};
+
+// Pantalla completa
+$('btnFull').onclick=()=>{
+  const el=$('player');
+  if(document.fullscreenElement) document.exitFullscreen();
+  else if(el.requestFullscreen) el.requestFullscreen();
+  else toast('Tu navegador no permite pantalla completa aquí');
+};
+// Temporizador de siguiente (5 segundos, cancelable)
+let _cd=null,_cdLeft=0;
+function startCountdown(){
+  if(!queue.length) return;
+  _cdLeft=5;
+  $('countdown').style.display='block';
+  $('countdownText').textContent='Siguiente en '+_cdLeft+'… '+queue[0].title;
+  clearInterval(_cd);
+  _cd=setInterval(()=>{
+    _cdLeft--;
+    if(_cdLeft<=0){stopCountdown();next();return;}
+    $('countdownText').textContent='Siguiente en '+_cdLeft+'… '+queue[0].title;
+  },1000);
+}
+function stopCountdown(){clearInterval(_cd);$('countdown').style.display='none';}
+$('btnNow').onclick=()=>{stopCountdown();next();};
+$('btnCancelNext').onclick=stopCountdown;
+// Arrastrar para reordenar la cola
+let _drag=null;
+$('queueList').addEventListener('dragstart',e=>{
+  const li=e.target.closest('li');if(!li)return;
+  _drag=+li.dataset.i;li.classList.add('dragging');
+});
+$('queueList').addEventListener('dragend',()=>{
+  document.querySelectorAll('#queueList li').forEach(li=>li.classList.remove('dragging','over'));
+});
+$('queueList').addEventListener('dragover',e=>{
+  e.preventDefault();
+  const li=e.target.closest('li');if(!li)return;
+  document.querySelectorAll('#queueList li').forEach(x=>x.classList.toggle('over',x===li));
+});
+$('queueList').addEventListener('drop',e=>{
+  e.preventDefault();
+  const li=e.target.closest('li');if(!li||_drag===null)return;
+  const to=+li.dataset.i;
+  const item=queue.splice(_drag,1)[0];
+  queue.splice(to,0,item);
+  _drag=null;save();renderQueue();toast('Cola reordenada 🍿');
+});
+// Instalar como app + sin internet
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+let _install=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_install=e;$('btnInstall').style.display='block';});
+$('btnInstall').onclick=async()=>{if(!_install)return;_install.prompt();await _install.userChoice;_install=null;$('btnInstall').style.display='none';};
+window.addEventListener('appinstalled',()=>{$('btnInstall').style.display='none';});
+
+
+// Efecto espejo, voz de ardilla y marca de agua (para tus propios videos/demo)
+let _mirror=false,_chipmunk=false;
+function applyEffects(){
+  const media=$('player').querySelector('iframe,video');
+  if(media) media.style.transform=_mirror?'scaleX(-1)':'';
+  const v=$('player').querySelector('video');
+  if(v){v.playbackRate=_chipmunk?1.6:1;v.preservesPitch=!_chipmunk;}
+}
+$('btnMirror').onclick=()=>{_mirror=!_mirror;applyEffects();toast(_mirror?'Efecto espejo activado 🪞':'Efecto espejo desactivado');};
+$('btnChipmunk').onclick=()=>{
+  _chipmunk=!_chipmunk;applyEffects();
+  toast(_chipmunk?'Voz de ardilla activada 🐿 (solo videos .mp4/archivo)':'Voz normal');
+};
+$('btnWatermark').onclick=()=>{
+  const w=$('watermark');
+  w.style.display=w.style.display==='none'?'block':'none';
+};
+// reaplicar efectos cuando cambia el reproductor
+new MutationObserver(applyEffects).observe($('player'),{childList:true});
+
+renderQueue();renderRequests();
+</script>
+</body>
+</html>
